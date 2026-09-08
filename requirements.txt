@@ -1,0 +1,12 @@
+# --- core (always needed) ---------------------------------------------------
+websockets>=15.0
+
+# --- ASR backends (install the one you use) ---------------------------------
+# faster-whisper: buffered, best accuracy on short commands
+#   pip install faster-whisper numpy
+# faster-whisper>=1.0.0
+# numpy>=1.24
+
+# vosk: true streaming, emits partial hypotheses
+#   pip install vosk
+# vosk>=0.3.45

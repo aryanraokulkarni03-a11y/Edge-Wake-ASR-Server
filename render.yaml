@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: edgewake-asr
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: python ws_asr_server.py --host 0.0.0.0 --asr deepgram --out-dir=
+    envVars:
+      - key: DEEPGRAM_API_KEY
+        sync: false
