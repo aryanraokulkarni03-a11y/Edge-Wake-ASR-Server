@@ -73,10 +73,13 @@ async def one_device(uri: str, pcm: bytes, index: int, realtime: bool) -> None:
         await ws.send(pack(CtrlType.STREAM_END, int(EosReason.SILENCE), seq))
 
         try:
-            reply = await asyncio.wait_for(ws.recv(), timeout=120)
-            print(f"[dev{index}] server -> {reply}")
+            while True:
+                reply = await asyncio.wait_for(ws.recv(), timeout=120)
+                print(f"[dev{index}] server -> {reply}")
+                if isinstance(reply, str) and reply.startswith("final:"):
+                    return
         except asyncio.TimeoutError:
-            print(f"[dev{index}] no reply within 120 s")
+            print(f"[dev{index}] no final reply within 120 s")
 
 
 PREROLL_MS_UNITS = 50   # 500 ms expressed in the protocol's 10 ms units
