@@ -286,8 +286,16 @@ async def main_async(args: argparse.Namespace) -> None:
              "streaming" if backend.streaming else "buffered")
 
     dashboard_clients: set[ServerConnection] = set()
+    active_devices: set[str] = set()
 
     async def broadcast(event: DashboardEvent) -> None:
+        device = event.get("device")
+        if isinstance(device, str):
+            if event.get("type") == "device_connected":
+                active_devices.add(device)
+            elif event.get("type") == "device_disconnected":
+                active_devices.discard(device)
+
         if not dashboard_clients:
             return
         message = json.dumps(event)
@@ -301,6 +309,7 @@ async def main_async(args: argparse.Namespace) -> None:
 
     async def dashboard_handler(ws: ServerConnection) -> None:
         dashboard_clients.add(ws)
+        await ws.send(json.dumps({"type": "devices_snapshot", "devices": sorted(active_devices)}))
         log.info("dashboard connected")
         try:
             async for _message in ws:
