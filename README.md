@@ -1,6 +1,6 @@
-# EdgeWake ASR service
+# Edge-Wake ASR Server
 
-Team Luna's voice command prototype sends triggered audio to a Python WebSocket service. The [Command Centre](https://github.com/aryanraokulkarni03-a11y/edgewake-dashboard) receives device status and transcript events over a second socket.
+Team Luna's voice command prototype sends triggered audio to a Python WebSocket service. The [Command Centre](https://github.com/aryanraokulkarni03-a11y/Edge-Wake-Dashboard) receives device status and transcript events over a second socket.
 
 **Try it without an ESP32.** A simulator sends a one-second tone. The null backend measures the audio and replies with `<no ASR configured: 1.00 s captured>`. This checks framing, duration and delivery. It cannot measure speech recognition accuracy or wake-word performance.
 
@@ -21,7 +21,7 @@ To watch the same exchange manually, start the service in one terminal.
 python ws_asr_server.py --host 127.0.0.1 --port 8770 --asr null --out-dir=
 ```
 
-Open the [dashboard](https://github.com/aryanraokulkarni03-a11y/edgewake-dashboard#run-the-dashboard) before replaying the tone, or observe the JSON directly with `python -m websockets ws://127.0.0.1:8770/dashboard`. Run the simulator in another terminal using the same environment.
+Open the [dashboard](https://github.com/aryanraokulkarni03-a11y/Edge-Wake-Dashboard#run-the-dashboard) before replaying the tone, or observe the JSON directly with `python -m websockets ws://127.0.0.1:8770/dashboard`. Run the simulator in another terminal using the same environment.
 
 ```sh
 python test_client.py --uri ws://127.0.0.1:8770/stream --seconds 1 --realtime
@@ -59,7 +59,7 @@ A dashboard reconnect receives a fresh, sorted `devices_snapshot` of all open de
 
 ## Implementation and limits
 
-Aryan Vishnu Rao's work on the service includes [waiting for the final simulator response](https://github.com/aryanraokulkarni03-a11y/edgewake-asr-server/commit/7f61db8) and [replaying active devices](https://github.com/aryanraokulkarni03-a11y/edgewake-asr-server/commit/55da4c2). The firmware is a separate part of Team Luna's project.
+Aryan Vishnu Rao's work on the service includes [waiting for the final simulator response](https://github.com/aryanraokulkarni03-a11y/Edge-Wake-ASR-Server/commit/7f61db8) and [replaying active devices](https://github.com/aryanraokulkarni03-a11y/Edge-Wake-ASR-Server/commit/55da4c2). The firmware is a separate part of Team Luna's project.
 
 [ws_asr_server.py](ws_asr_server.py) owns connection and session state in memory. [asr_backend.py](asr_backend.py) separates the null backend from optional Faster Whisper, Vosk and Deepgram integrations. The loopback checks cover the null path only.
 
