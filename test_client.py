@@ -5,7 +5,7 @@ Replays a WAV file (or a synthetic tone) with exactly the framing the firmware
 uses, so the server, the WAV assembly and the ASR pipeline can be validated
 before any hardware exists.
 
-    python test_client.py --uri ws://127.0.0.1:8765/stream --wav sample.wav
+    python test_client.py --uri ws://127.0.0.1:8770/stream --wav sample.wav
     python test_client.py --devices 3          # concurrency check, tone audio
 """
 
@@ -79,7 +79,7 @@ async def one_device(uri: str, pcm: bytes, index: int, realtime: bool) -> None:
                 if isinstance(reply, str) and reply.startswith("final:"):
                     return
         except asyncio.TimeoutError:
-            print(f"[dev{index}] no final reply within 120 s")
+            raise TimeoutError(f"[dev{index}] no final reply within 120 s") from None
 
 
 PREROLL_MS_UNITS = 50   # 500 ms expressed in the protocol's 10 ms units
@@ -98,7 +98,7 @@ async def main_async(args: argparse.Namespace) -> None:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--uri", default="ws://127.0.0.1:8765/stream")
+    p.add_argument("--uri", default="ws://127.0.0.1:8770/stream")
     p.add_argument("--wav", default=None, help="16 kHz/16-bit/mono WAV to replay")
     p.add_argument("--seconds", type=float, default=3.0, help="tone length if no --wav")
     p.add_argument("--devices", type=int, default=1, help="simultaneous connections")

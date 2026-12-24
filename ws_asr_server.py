@@ -9,7 +9,7 @@ assembles the payload into a standard 16 kHz / 16-bit / mono WAV container,
 and forwards it to the configured ASR pipeline.
 
 Run:
-    python ws_asr_server.py --host 0.0.0.0 --port 8765 --asr whisper
+    python ws_asr_server.py --host 127.0.0.1 --port 8770 --asr null --out-dir=
 """
 
 from __future__ import annotations
@@ -256,6 +256,54 @@ class DeviceConnection:
 
 
 # ---------------------------------------------------------------------------
+def make_handler(
+    backend: AsrBackend, out_dir: Optional[Path], idle_finalize_s: float
+) -> Callable[[ServerConnection], Awaitable[None]]:
+    """Keep dashboard subscribers and the live roster scoped to one server."""
+    dashboard_clients: set[ServerConnection] = set()
+    active_devices: set[str] = set()
+
+    async def broadcast(event: DashboardEvent) -> None:
+        device = event.get("device")
+        if isinstance(device, str):
+            if event.get("type") == "device_connected":
+                active_devices.add(device)
+            elif event.get("type") == "device_disconnected":
+                active_devices.discard(device)
+
+        if not dashboard_clients:
+            return
+        message = json.dumps(event)
+        dead: list[ServerConnection] = []
+        for client in tuple(dashboard_clients):
+            try:
+                await client.send(message)
+            except Exception:  # noqa: BLE001 - remove disconnected dashboards
+                dead.append(client)
+        dashboard_clients.difference_update(dead)
+
+    async def dashboard_handler(ws: ServerConnection) -> None:
+        dashboard_clients.add(ws)
+        try:
+            await ws.send(json.dumps({"type": "devices_snapshot", "devices": sorted(active_devices)}))
+            log.info("dashboard connected")
+            async for _message in ws:
+                pass
+        finally:
+            dashboard_clients.discard(ws)
+            log.info("dashboard disconnected")
+
+    async def handler(ws: ServerConnection) -> None:
+        request = getattr(ws, "request", None)
+        path = getattr(request, "path", "")
+        if path.split("?", 1)[0] == "/dashboard":
+            await dashboard_handler(ws)
+            return
+        await DeviceConnection(ws, backend, out_dir, idle_finalize_s, broadcast).run()
+
+    return handler
+
+
 async def main_async(args: argparse.Namespace) -> None:
     out_dir: Optional[Path] = None
     if args.out_dir:
@@ -285,47 +333,7 @@ async def main_async(args: argparse.Namespace) -> None:
     log.info("ASR backend: %s (%s)", backend.name,
              "streaming" if backend.streaming else "buffered")
 
-    dashboard_clients: set[ServerConnection] = set()
-    active_devices: set[str] = set()
-
-    async def broadcast(event: DashboardEvent) -> None:
-        device = event.get("device")
-        if isinstance(device, str):
-            if event.get("type") == "device_connected":
-                active_devices.add(device)
-            elif event.get("type") == "device_disconnected":
-                active_devices.discard(device)
-
-        if not dashboard_clients:
-            return
-        message = json.dumps(event)
-        dead: list[ServerConnection] = []
-        for client in dashboard_clients:
-            try:
-                await client.send(message)
-            except Exception:  # noqa: BLE001 - remove disconnected dashboards
-                dead.append(client)
-        dashboard_clients.difference_update(dead)
-
-    async def dashboard_handler(ws: ServerConnection) -> None:
-        dashboard_clients.add(ws)
-        await ws.send(json.dumps({"type": "devices_snapshot", "devices": sorted(active_devices)}))
-        log.info("dashboard connected")
-        try:
-            async for _message in ws:
-                pass
-        finally:
-            dashboard_clients.discard(ws)
-            log.info("dashboard disconnected")
-
-    async def handler(ws: ServerConnection) -> None:
-        request = getattr(ws, "request", None)
-        path = getattr(request, "path", "")
-        if path.split("?", 1)[0] == "/dashboard":
-            await dashboard_handler(ws)
-            return
-        await DeviceConnection(ws, backend, out_dir, args.idle_finalize, broadcast).run()
-
+    handler = make_handler(backend, out_dir, args.idle_finalize)
     stop = asyncio.get_running_loop().create_future()
     for sig in (signal.SIGINT, signal.SIGTERM):
         with contextlib.suppress(NotImplementedError, AttributeError):
@@ -355,7 +363,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--host", default="0.0.0.0")
-    p.add_argument("--port", type=int, default=int(os.getenv("PORT", "8765")))
+    p.add_argument("--port", type=int, default=int(os.getenv("PORT", "8770")))
     p.add_argument("--out-dir", default="./captures",
                    help="directory for assembled WAV files ('' to disable)")
     p.add_argument("--asr", default="null",
